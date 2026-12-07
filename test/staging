@@ -48,7 +48,6 @@ _ADVISE_DIVE=false      # --advise dive: Dive layer analysis (advisory)
 _ADVISE_GRYPE=false     # --advise grype: Grype full-severity scan (advisory)
 _ADVISE_METRICS=false   # --advise metrics: scc code-metrics summary (advisory)
 _ADVISE_SCOUT=false     # --advise scout: Docker Scout scan (advisory)
-_ADVISE_SECURITY=false  # --advise security: graudit pattern scan (advisory)
 _ADVISE_EXPLICIT=false  # set true once --advise or --no-advise is passed
 _CACHE_RESET_TRIVY=false       # --cache reset=trivy: wipe Trivy DB volume
 _CACHE_RESET_GRYPE=false       # --cache reset=grype: wipe Grype DB volume
@@ -465,12 +464,16 @@ _append_aws_mounts() {
 # Returns 0 if pattern found, 1 if timed out.
 _wait_for_log_pattern() {
     local _ctr="$1" _pat="$2" _tmo="$3"
-    local _elapsed=0 _interval=10 _last
+    local _elapsed=0 _interval=10 _last _logs
     _WAIT_ELAPSED=0
     while [[ ${_elapsed} -lt ${_tmo} ]]; do
         sleep "${_interval}"
         _elapsed=$(( _elapsed + _interval ))
-        if docker logs "${_ctr}" 2>&1 | grep -q "${_pat}"; then
+        # Captured first: under pipefail, `docker logs | grep -q` fails
+        # with SIGPIPE when grep matches before the logs end, so a
+        # present pattern would read as absent until the timeout.
+        _logs="$(docker logs "${_ctr}" 2>&1)" || _logs=""
+        if grep -q -- "${_pat}" <<< "${_logs}"; then
             _WAIT_ELAPSED=${_elapsed}
             return 0
         fi
@@ -729,7 +732,7 @@ main() {
             --advise|--advice)
                 _ADVISE_EXPLICIT=true
                 if [[ $# -gt 1 && "$2" =~ \
-                        ^(churn|coverage|dive|grype|metrics|scout|security|all)(,(churn|coverage|dive|grype|metrics|scout|security|all))*$ ]]; then
+                        ^(churn|coverage|dive|grype|metrics|scout|all)(,(churn|coverage|dive|grype|metrics|scout|all))*$ ]]; then
                     local _adv_list="$2"; shift
                 else
                     local _adv_list="grype,scout"
@@ -737,7 +740,6 @@ main() {
                 _ADVISE_CHURN=false;    _ADVISE_COVERAGE=false
                 _ADVISE_DIVE=false;     _ADVISE_GRYPE=false
                 _ADVISE_METRICS=false;  _ADVISE_SCOUT=false
-                _ADVISE_SECURITY=false
                 local _adv
                 IFS=',' read -ra _advs <<< "${_adv_list}"
                 for _adv in "${_advs[@]}"; do
@@ -748,12 +750,10 @@ main() {
                         grype)    _ADVISE_GRYPE=true ;;
                         metrics)  _ADVISE_METRICS=true ;;
                         scout)    _ADVISE_SCOUT=true ;;
-                        security) _ADVISE_SECURITY=true ;;
                         all)
                             _ADVISE_CHURN=true;    _ADVISE_COVERAGE=true
                             _ADVISE_DIVE=true;     _ADVISE_GRYPE=true
-                            _ADVISE_METRICS=true;  _ADVISE_SCOUT=true
-                            _ADVISE_SECURITY=true ;;
+                            _ADVISE_METRICS=true;  _ADVISE_SCOUT=true ;;
                         *) echo "Unknown advisement: ${_adv}" >&2; exit 1 ;;
                     esac
                 done
@@ -762,7 +762,7 @@ main() {
                 _ADVISE_CHURN=false;    _ADVISE_COVERAGE=false
                 _ADVISE_DIVE=false;     _ADVISE_GRYPE=false
                 _ADVISE_METRICS=false;  _ADVISE_SCOUT=false
-                _ADVISE_SECURITY=false; _ADVISE_EXPLICIT=true
+                _ADVISE_EXPLICIT=true
                 ;;
             --cache)
                 [[ $# -ge 2 ]] || {
@@ -793,13 +793,12 @@ main() {
         _ADVISE_CHURN=false;    _ADVISE_COVERAGE=false
         _ADVISE_DIVE=false;     _ADVISE_GRYPE=false
         _ADVISE_METRICS=false;  _ADVISE_SCOUT=false
-        _ADVISE_SECURITY=false
     fi
 
     export IMAGE S3_BUCKET_NAME BUCKET_LIST AWS_CONFIG_FILE AWS_CREDENTIALS_FILE DRYRUN
     export _YES _SKIP_E2E _ONLY_TEST _SCAN
     export _ADVISE_CHURN _ADVISE_COVERAGE _ADVISE_DIVE _ADVISE_GRYPE
-    export _ADVISE_METRICS _ADVISE_SCOUT _ADVISE_SECURITY _ADVISE_EXPLICIT
+    export _ADVISE_METRICS _ADVISE_SCOUT _ADVISE_EXPLICIT
     export _CACHE_RESET_TRIVY _CACHE_RESET_GRYPE
     export _CACHE_SKIP_UPDATE_TRIVY _CACHE_SKIP_UPDATE_GRYPE DOCKER_RUN_ARGS
 
@@ -828,8 +827,7 @@ main() {
     local _advise_any=false
     [[ "${_ADVISE_CHURN}"    == "true" || "${_ADVISE_COVERAGE}" == "true" \
         || "${_ADVISE_DIVE}" == "true" || "${_ADVISE_GRYPE}"    == "true" \
-        || "${_ADVISE_METRICS}" == "true" || "${_ADVISE_SCOUT}" == "true" \
-        || "${_ADVISE_SECURITY}" == "true" ]] && _advise_any=true
+        || "${_ADVISE_METRICS}" == "true" || "${_ADVISE_SCOUT}" == "true" ]] && _advise_any=true
     if "${_advise_any}"; then
         local _adv_items=()
         [[ "${_ADVISE_CHURN}"    == "true" ]] && _adv_items+=(churn)
@@ -838,7 +836,6 @@ main() {
         [[ "${_ADVISE_GRYPE}"    == "true" ]] && _adv_items+=(grype)
         [[ "${_ADVISE_METRICS}"  == "true" ]] && _adv_items+=(metrics)
         [[ "${_ADVISE_SCOUT}"    == "true" ]] && _adv_items+=(scout)
-        [[ "${_ADVISE_SECURITY}" == "true" ]] && _adv_items+=(security)
         local IFS=,
         echo "  Advise:   ${_adv_items[*]} (--no-advise to skip)"
     elif [[ "${_SCAN}" == "false" && "${_ADVISE_EXPLICIT}" == "false" ]]; then

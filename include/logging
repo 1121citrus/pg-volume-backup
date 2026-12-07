@@ -234,6 +234,8 @@ function log() {
     #   LOGGING_INCLUDE_TIMESTAMP: If true, include timestamp in prolog
     #   LOGGING_INCLUDE_COMMAND: If true, include command name in prolog
     #   LOGGING_INCLUDE_LOCATION: If true, include caller location in prolog
+    #   LOG_FILE: If set, also append messages to this file
+    #   LOG_FILE_LEVEL: Minimum severity written to LOG_FILE (default: debug)
     # Example:
     #   log INFO "System started"
     #   echo "Something happened" | log WARN
@@ -251,16 +253,28 @@ function log() {
     fi
     prolog="${prolog}[${severity}] "
 
-    if log-level-enabled "${severity}"; then
-        # Time to log the message ...
+    # The console and the file have independent thresholds, so a message
+    # hidden from the console can still be kept in the file.
+    local to_console=false to_file=false file_prolog=
+    log-level-enabled "${severity}" && to_console=true
+    if logging-file-level-enabled "${severity}"; then
+        to_file=true
+        # printf's %(...)T is a builtin, so the timestamp costs no fork.
+        printf -v file_prolog "%(${LOG_FILE_DATE_FORMAT:-%Y-%m-%dT%H:%M:%S%z})T %s [%s] " \
+            -1 "${0##*/}" "${severity}"
+    fi
+
+    if "${to_console}" || "${to_file}"; then
         # If message arguments are supplied on the command line, log them.
         if [[ -n "${*:-}" ]]; then
             # Message passed on the command line
-            echo "${prolog}${*}" >/dev/stderr
+            "${to_console}" && echo "${prolog}${*}" >&2
+            "${to_file}" && echo "${file_prolog}${*}" 2>/dev/null >>"${LOG_FILE}"
         else
             # Messages are supplied from stdin
             while read -r line; do
-                echo "${prolog}${line}" >/dev/stderr
+                "${to_console}" && echo "${prolog}${line}" >&2
+                "${to_file}" && echo "${file_prolog}${line}" 2>/dev/null >>"${LOG_FILE}"
             done
         fi
     fi || :
@@ -473,6 +487,25 @@ function logging-exit-fatally() {
     exit "${code}"
 }
 
+function logging-file-level-enabled() {
+    # Determine if a level is written to LOG_FILE. Independent of LOG_LEVEL.
+    # Usage:
+    #   logging-file-level-enabled LEVEL
+    # Arguments:
+    #   LEVEL: One of DIAG, TRACE, DEBUG, INFO, NOTICE, WARN, ERROR, FATAL
+    # Environment variables:
+    #   LOG_FILE: File sink; when empty, nothing is written to a file
+    #   LOG_FILE_LEVEL: Minimum severity for the file (default: debug;
+    #                   an invalid value also means debug)
+    # Returns:
+    #   0 if LOG_FILE is set and LEVEL passes LOG_FILE_LEVEL, 1 otherwise
+    [[ -n "${LOG_FILE:-}" ]] || return "${RETURN_ERROR}"
+    local file_level msg_level
+    file_level=$(log-level "${LOG_FILE_LEVEL:-debug}") || file_level="${LOG_DEBUG}"
+    msg_level=$(log-level "${1:-}") || return "${RETURN_ERROR}"
+    [[ "${msg_level}" -ge "${file_level}" ]] || return "${RETURN_ERROR}"
+}
+
 function logging-get-external-caller() {
     # Determine the external caller (function and line number) outside this logging library.
     # Usage:
@@ -577,7 +610,7 @@ function validate-log-level() {
           is-true "${LOGGING_INCLUDE_TIMESTAMP:-false}"
         } && date="$(date '+%Y%m%dT%H%M%S') "
         # !! Be sure to use 'echo' so as not to recurse
-        echo "${date}${cmd}[FATAL] Invalid log message severity '${level}'" >/dev/stderr || :
+        echo "${date}${cmd}[FATAL] Invalid log message severity '${level}'" >&2 || :
         return "${EXIT_FATAL}"
     }
 }

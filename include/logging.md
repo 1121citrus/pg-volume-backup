@@ -3,18 +3,28 @@
 
 # Logging library (`include/logging`)
 
-Standardized logging functions for bash scripts. Supports severity
-filtering, output formatting, and exit/return status codes.
+<!-- reviewed: 2026-12-03 -->
 
-Source in scripts:
+**Audience:** developers writing Bash scripts in this repository.
+
+Standardized logging functions for Bash scripts. The library supports
+severity filtering, output formatting, and exit and return status codes.
+Every function writes to standard error; standard output stays free for
+command output.
+
+Scripts normally get the library by sourcing `include/dot-bashrc`, which
+sources `include/common-functions`, which sources `include/logging` (see
+[README.md](README.md#dot-bashrc) for the bootstrap line). A script that
+needs only logging can source it directly:
 
 ```bash
-source "${BWX_ROOT}/include/logging"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.citrus-root" && pwd)/include/logging"
 ```
 
 ## Levels
 
-Logging levels ordered by severity (lowest to highest):
+Logging levels ordered by severity (lowest to highest). Level names are
+case-insensitive; `diagnostic` is accepted for `DIAG`:
 
 | Level | Integer | Description |
 | --- | --- | --- |
@@ -38,6 +48,7 @@ The active threshold is controlled by `LOG_LEVEL` (default: `info`).
 | `LOG_LEVEL` | `info` | Minimum severity emitted |
 | `DEFAULT_LOG_LEVEL` | `info` | Fallback when `LOG_LEVEL` is unset |
 | `LOG_DATE_FORMAT` | `%Y%m%dT%H%M%S` | Timestamp format for `date` |
+| `DEBUG` | `false` | When true, scripts enable `set -o verbose -o xtrace` |
 | `DEFAULT_LOG_DATE_FORMAT` | `%Y%m%dT%H%M%S` | Fallback timestamp format |
 
 ### Message prolog controls
@@ -46,11 +57,29 @@ Each log line can include optional context fields before `[LEVEL]`.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `LOGGING_INCLUDE_ALL` | `false` | Enable timestamp, command, and location |
+| `LOGGING_INCLUDE_ALL` | `false` | Enable timestamp, command, and location (not the file name) |
 | `LOGGING_INCLUDE_TIMESTAMP` | `false` | Prefix with a timestamp |
 | `LOGGING_INCLUDE_COMMAND` | `false` | Prefix with the command name |
 | `LOGGING_INCLUDE_LOCATION` | `false` | Prefix with caller function and line |
 | `LOGGING_INCLUDE_LOCATION_FILE` | `false` | Include filename in location |
+
+### File sink
+
+Set `LOG_FILE` to also append every message to a file. The file has its
+own threshold, so a quiet console can sit beside a detailed log: run with
+`LOG_LEVEL=info LOG_FILE_LEVEL=debug` to see INFO and above on the
+console while DEBUG and above are kept in the file. File lines always
+carry a timestamp and the command name, because files are read later.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `LOG_FILE` | empty | File to append to; empty disables the sink |
+| `LOG_FILE_LEVEL` | `debug` | Minimum severity written to `LOG_FILE` |
+| `LOG_FILE_DATE_FORMAT` | `%Y-%m-%dT%H:%M:%S%z` | `strftime` timestamp format |
+
+A missing or unwritable `LOG_FILE` is ignored silently; logging never
+fails because of the file sink. `include/run-journal` sets `LOG_FILE`
+for each run (see `include/run-journal.md`).
 
 ## Functions
 
@@ -62,8 +91,8 @@ Each log line can include optional context fields before `[LEVEL]`.
 - `info`, `information` — INFO level
 - `notice` — NOTICE level
 - `warn`, `warning` — WARN level
-- `error [EXIT_STATUS] [MESSAGE...]` — ERROR level, then exit
-- `fatal [EXIT_STATUS] [MESSAGE...]` — FATAL level, then exit
+- `error [STATUS] [MESSAGE...]` — ERROR level, then exit or return
+- `fatal [STATUS] [MESSAGE...]` — FATAL level, then exit or return
 - `die` — alias for `fatal`
 
 ### Core helpers
@@ -74,8 +103,27 @@ Each log line can include optional context fields before `[LEVEL]`.
   exit or return depending on the status code
 - `log-level LEVEL` — convert level name to integer
 - `log-level-enabled LEVEL` — test whether a level is active
+- `logging-file-level-enabled LEVEL` — test whether a level is
+  written to `LOG_FILE`
 - `validate-log-level LEVEL` — validate a level string
 - `log-traceback` — print the call stack at TRACE level
+- `log-traceback-trap` — ERR trap handler: logs the failed command and
+  its status, then the call stack; use with
+  `trap 'log-traceback-trap' ERR` and `set -o errtrace`
+- `logging-exit-fatally [CODE]` — disable error traps, then exit
+  (default `EXIT_ERROR`)
+- `logging-prolog` — build the optional prefix (timestamp, command,
+  location) for a log line
+- `logging-severity ARG` — print the normalized severity name when
+  `ARG` is a level, otherwise fail
+- `logging-get-external-caller` — print the caller location used in
+  prefixes
+
+### Boolean helpers
+
+- `is-true VALUE` — succeeds for `true`, `t`, `yes`, `y`, `on`, or `1`
+  (case-insensitive)
+- `is-false VALUE` — succeeds for any other value
 
 ### Status helpers
 
@@ -83,12 +131,14 @@ Each log line can include optional context fields before `[LEVEL]`.
 - `return-status-name CODE` — numeric return code to name
 - `validate-exit-status CODE` — validate an exit code
 - `error-return [RETURN_CODE] [MESSAGE...]` — log ERROR and return
+  (default 1)
 
 ## Exit and return constants
 
 Exit constants:
 
 - `EXIT_SUCCESS=0`
+- `EXIT_FAILURE=1` (same as `EXIT_ERROR`)
 - `EXIT_ERROR=1`
 - `EXIT_USAGE=2`
 - `EXIT_CONFIG=3`
@@ -118,14 +168,27 @@ warn "cache file is stale"
 Exit from script on unrecoverable error:
 
 ```bash
-fatal "${EXIT_CONFIG}" "missing BWX_DEFAULT_PROJECT"
+fatal "${EXIT_CONFIG}" "missing CITRUS_ENV_FILE"
 ```
 
 Return from function without exiting process:
 
 ```bash
-error-return "${RETURN_ERROR}" "provider returned empty value"
+error "${RETURN_ERROR}" "provider returned empty value"
 ```
+
+For `error` and `fatal`, an `EXIT_*` error status exits the process.
+`EXIT_USAGE` also calls `usage` when that function exists. A `RETURN_*`
+status returns its value minus `RETURN_ERROR_FLOOR`: for example,
+`error "${RETURN_ERROR}"` returns 1. Propagate that result explicitly
+when the calling function must stop even when invoked in a conditional:
+
+```bash
+error "${RETURN_ERROR}" "provider returned empty value" || return $?
+```
+
+`error-return` never exits and returns its numeric argument unchanged:
+`error-return "${RETURN_ERROR}"` returns 11, while `error-return 1` returns 1.
 
 Gate expensive message construction:
 
