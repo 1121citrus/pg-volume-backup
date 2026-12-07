@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.15] - 2026-12-06
+
+### Security
+
+- Replaced `awscli-2`'s `python3-urllib3` 1.25.10 RPM (the latest
+  AL2023 build) with urllib3 2.6.3 from PyPI, the newest release
+  `awscli-2` accepts and the newest that supports Python 3.9. This
+  clears the Docker Scout HIGH findings against 1.25.10 (CVE-2021-33503,
+  CVE-2023-43804, CVE-2025-66418, CVE-2025-66471, CVE-2026-21441).
+- Added `.scoutignore` and matching `.trivyignore` and `.grype.yaml`
+  entries for the four HIGH urllib3 2.6.3 findings (CVE-2026-44431,
+  CVE-2026-44432, CVE-2026-97687, CVE-2026-97689). Each is fixed only in
+  urllib3 2.7.0 or 2.8.0, which require Python 3.10 or later. Removed
+  the `.grype.yaml` entry for the replaced RPM.
+- Updated `SECURITY.md` with the current scanner posture.
+
+### Changed
+
+- Regenerated `build`, `include/logging`, `include/logging.md`, and
+  `test/staging` from the 1121-citrus generator. `build` now gates on
+  Docker Scout HIGH/CRITICAL findings, honoring `.scoutignore`.
+
 ## [1.0.14] - 2026-11-16
 
 ### Security
@@ -254,7 +276,8 @@ See git log for details.
 - Documentation: README, SECURITY, CONTRIBUTING, src/bin/README,
   test/README, test/TESTING
 
-[Unreleased]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.14...HEAD
+[Unreleased]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.15...HEAD
+[1.0.15]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.12...v1.0.13
 [1.0.12]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.11...v1.0.12
