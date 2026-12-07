@@ -130,58 +130,42 @@ clean image that a fresh scan would not — this happened during the
 for a security decision, re-run with `./build --cache 'reset=all'` (or at
 least `--cache 'reset=trivy'`) to confirm the DB itself is current.
 
-### Current scanner posture (2026-11-15, fresh DBs)
+### Current scanner posture (2026-12-06, fresh DBs)
 
-- Trivy (HIGH/CRITICAL, `--ignore-unfixed`): 0 findings, across the AL2023
-  layer and both the `docker` and `supercronic` gobinaries. An unfiltered
-  Trivy scan (all severities, including unfixed, no `.trivyignore`) is
-  also clean
-- Grype (full severity): 0 findings
-- Docker Scout: 14 findings across 4 packages (0 CRITICAL / 7 HIGH / 6
-  MEDIUM / 1 unspecified), all false positives or unreachable (see
-  below). Docker Scout has no suppression file wired into `./build`, so
-  these always surface in its report regardless of triage status
+`./build` gates on all three scanners: a HIGH/CRITICAL finding fails the
+build unless it is a reviewed entry in `.trivyignore`, `.grype.yaml`, or
+`.scoutignore`. Each entry is listed below.
+
+- Trivy (HIGH/CRITICAL): four findings, all `urllib3` 2.6.3, all in
+  `.trivyignore`
+- Grype (HIGH/CRITICAL): the same four findings (GHSA identifiers), all
+  in `.grype.yaml`
+- Docker Scout (HIGH/CRITICAL): the same four findings, all in
+  `.scoutignore`
 
 ### Remaining findings and why they remain
 
-#### Docker Scout only — not fixable in this repository
+#### urllib3 2.6.3 — capped by awscli-2 and Python 3.9
+
+`awscli-2` runs on the system Python 3.9 and requires urllib3. The image
+replaces the `python3-urllib3` 1.25.10 RPM (the latest AL2023 build) with
+urllib3 2.6.3 from PyPI: the newest release `awscli-2` accepts
+(`python3.9dist(urllib3) <= 2.6.3`) and the newest that supports Python
+3.9. This removes every finding against 1.25.10. The four HIGH findings
+below are fixed only in urllib3 2.7.0 and 2.8.0, which require Python 3.10
+or later. The AWS CLI connects only to AWS endpoints over HTTPS.
+
+| CVE (Grype GHSA) | Package | Why it remains |
+| --- | --- | --- |
+| `CVE-2026-44431` (`GHSA-mf9v-mfxr-j63j`), `CVE-2026-44432` (`GHSA-qccp-gfcp-xxvc`) | `urllib3` 2.6.3 | Fixed in 2.7.0, which requires Python 3.10+; `awscli-2` caps urllib3 at 2.6.3 |
+| `CVE-2026-97687` (`GHSA-vxq7-64xx-v4gw`), `CVE-2026-97689` (`GHSA-8988-9cw3-xx77`) | `urllib3` 2.6.3 | Fixed in 2.8.0, which requires Python 3.10+; `awscli-2` caps urllib3 at 2.6.3 |
+
+#### Docker Scout only, below the gate — not fixable in this repository
 
 | CVE | Package | Why it remains |
 | --- | --- | --- |
 | `CVE-2026-19617` (MEDIUM) | `lvm2` / `device-mapper-libs` | False positive. Scout compares the `device-mapper-libs` version (`1.02.185-1.amzn2023.0.6`) against the `lvm2` source package version. The installed RPM is built from `lvm2-2.03.16-1.amzn2023.0.6.src.rpm`, which is the fixed version Scout names |
-
-#### urllib3 / idna — version-string feed mismatches (mostly false positives)
-
-AL2023 backports security fixes into `python3-urllib3` and `python3-idna`
-without bumping the upstream PyPI version string, so Grype and Docker Scout
-read the stale `1.25.10` / `2.10` version from package metadata and flag
-CVEs the installed RPM already patches. Verified via
-`rpm -q --changelog python3-urllib3 python3-idna` against the actual
-installed packages (`python3-urllib3-1.25.10-5.amzn2023.0.9`,
-`python3-idna-2.10-3.amzn2023.0.4` — both the latest AL2023 build available
-per `dnf list --showduplicates`):
-
-| CVE | Package | Status |
-| --- | --- | --- |
-| `CVE-2026-97689` | `urllib3` | Fixed per `.amzn2023.0.9` changelog |
-| `CVE-2023-45803` | `urllib3` | Fixed per `.amzn2023.0.8` changelog |
-| `CVE-2026-44431` | `urllib3` | Fixed per `.amzn2023.0.7` changelog |
-| `CVE-2025-66418`, `CVE-2025-66471`, `CVE-2026-21441` | `urllib3` | Fixed per `.amzn2023.0.6` changelog |
-| `CVE-2025-50181` | `urllib3` | Fixed per `.amzn2023.0.5` changelog |
-| `CVE-2023-43804` | `urllib3` | Fixed in `.amzn2023.0.6` (ALAS2023-2023-454); predates the RPM's recorded changelog window |
-| `CVE-2021-33503` | `urllib3` | AL2023 confirmed "Not Affected"; suppressed in `.grype.yaml` (`GHSA-q2q7-5pp4-w6pg`) |
-| `CVE-2026-45409` | `idna` | Fixed per `.amzn2023.0.4` changelog |
-| `CVE-2024-3651` | `idna` | Fixed per `.amzn2023.0.3` changelog |
-
-**`CVE-2024-37891` (`urllib3`, MEDIUM) is the one open exception: status
-unconfirmed.** The installed `python3-urllib3-1.25.10-5.amzn2023.0.9` is
-the latest AL2023 build available (confirmed via `dnf list
---showduplicates`), but its RPM changelog does not explicitly list a fix
-for this CVE, unlike every other entry above. It may predate the
-changelog's recorded window (as `CVE-2023-43804` does) or it may be a
-genuine gap. Not suppressed in `.grype.yaml` pending confirmation from
-Amazon Linux Security — re-check `alas.aws.amazon.com` or the RPM
-changelog when `python3-urllib3` next updates.
+| `CVE-2024-3651`, `CVE-2026-45409` | `idna` 2.10 (`python3-idna`) | False positives. AL2023 backports fixes without changing the `2.10` version string; each is listed as fixed in `rpm -q --changelog python3-idna` |
 
 ### Revalidation guidance
 
@@ -192,7 +176,7 @@ or introducing new runtime dependencies:
 - `docker scout quickview 1121citrus/pg-volume-backup:latest`
 - `docker scout cves --only-vuln-packages 1121citrus/pg-volume-backup:latest`
 
-If `aws-backup-base` publishes a newer AL2023 digest, or `python3-urllib3`/
-`python3-idna` receives a newer AL2023 build, re-run
-`rpm -q --changelog <pkg>` against the new package to confirm which
-suppressions (and the `CVE-2024-37891` open item above) are still needed.
+If `aws-backup-base` publishes a newer AL2023 digest, AL2023 ships a newer
+`awscli-2`, or the base image moves to Python 3.10 or later, raise
+`AWSCLI_URLLIB3_VERSION` in the Dockerfile as far as `awscli-2` allows and
+remove the exception entries the new version fixes.

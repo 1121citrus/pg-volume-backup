@@ -1,0 +1,22 @@
+# .scoutignore — Docker Scout CVEs reviewed and accepted as currently
+# unfixable. Applied to Scout's own report by `build` Stage 4c (Scout has
+# no native ignorefile, unlike Trivy's --ignorefile or Grype's --config).
+# One CVE/GHSA id per line; '#' starts a comment.
+#
+# Every entry here is documented in SECURITY.md. These are genuine,
+# currently present findings, not false positives (a false positive
+# belongs in `.scout.vex.json` as a VEX `not_affected` statement).
+# Review this list whenever `aws-backup-base` is bumped, AL2023 ships a
+# newer awscli-2, or the base image moves to Python 3.10 or later.
+#
+# Added 2026-12-06, verified against the aws-backup-base 1.2.3 pin.
+
+# urllib3 2.6.3 (replaces the python3-urllib3 1.25.10 RPM that awscli-2
+# requires; see the Dockerfile): 2.6.3 is the newest release awscli-2
+# accepts (python3.9dist(urllib3) <= 2.6.3) and the newest that supports
+# Python 3.9. The fixes are only in 2.7.0 and 2.8.0, which declare
+# requires_python ">=3.10".
+CVE-2026-44431
+CVE-2026-44432
+CVE-2026-97687
+CVE-2026-97689

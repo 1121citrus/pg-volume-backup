@@ -1,19 +1,28 @@
-# Grype ignore rules — confirmed version-string false positives only.
-# Review each entry when the AL2023 package index is updated.
-#
-# Previously-listed entries (glibc CVE-2026-4046; python3/python3-libs
-# CVE-2026-3644/4786/6100) are resolved by the current AL2023 package
-# versions and no longer appear in a fresh Grype scan. Removed accordingly.
+# Grype ignore rules. Review each entry when the AL2023 package index or
+# awscli-2 is updated.
 
 ignore:
-  # urllib3: AL2023 backports security fixes inside the same upstream
-  # version string ("1.25.10"), so Grype reads the stale PyPI dist-info
-  # version and flags packages already carrying the fix. Confirmed via
-  # `rpm -q --changelog python3-urllib3` and cross-referenced against
-  # aws-backup-base's own .grype.yaml (same inherited package/finding).
-  #
-  # CVE-2021-33503: AL2023 confirmed "Not Affected" per alas.aws.amazon.com.
-  - vulnerability: GHSA-q2q7-5pp4-w6pg
+  # 2026-12-06: urllib3 2.6.3, installed over awscli-2's python3-urllib3
+  # 1.25.10 RPM (see the Dockerfile). 2.6.3 is the newest release awscli-2
+  # accepts (python3.9dist(urllib3) <= 2.6.3) and the newest that supports
+  # Python 3.9; 2.7.0 and 2.8.0 declare requires_python ">=3.10". Same
+  # four findings as .scoutignore and .trivyignore.
+  - vulnerability: GHSA-mf9v-mfxr-j63j
+    package:
+      name: urllib3
+      type: python
+
+  - vulnerability: GHSA-qccp-gfcp-xxvc
+    package:
+      name: urllib3
+      type: python
+
+  - vulnerability: GHSA-vxq7-64xx-v4gw
+    package:
+      name: urllib3
+      type: python
+
+  - vulnerability: GHSA-8988-9cw3-xx77
     package:
       name: urllib3
       type: python

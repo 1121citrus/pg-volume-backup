@@ -15,3 +15,13 @@
 # Add new entries only after confirming with
 # `dnf --releasever=latest list --showduplicates <pkg>` that no fixed build
 # exists. Give each entry a dated justification comment.
+
+# 2026-12-06: urllib3 2.6.3, installed over awscli-2's python3-urllib3
+# 1.25.10 RPM (see the Dockerfile). 2.6.3 is the newest release awscli-2
+# accepts (python3.9dist(urllib3) <= 2.6.3) and the newest that supports
+# Python 3.9; the fixes are only in 2.7.0/2.8.0, which require Python
+# 3.10+. Same four findings as .scoutignore and .grype.yaml.
+CVE-2026-44431 # urllib3 2.6.3, fixed in 2.7.0 (requires Python 3.10+); awscli-2 caps urllib3 at 2.6.3
+CVE-2026-44432 # urllib3 2.6.3, fixed in 2.7.0 (requires Python 3.10+); awscli-2 caps urllib3 at 2.6.3
+CVE-2026-97687 # urllib3 2.6.3, fixed in 2.8.0 (requires Python 3.10+); awscli-2 caps urllib3 at 2.6.3
+CVE-2026-97689 # urllib3 2.6.3, fixed in 2.8.0 (requires Python 3.10+); awscli-2 caps urllib3 at 2.6.3

@@ -69,6 +69,18 @@ LABEL org.opencontainers.image.title="pg-volume-backup" \
 # builds on, so a plain `dnf upgrade` cannot reach security fixes published
 # after aws-backup-base was last pushed. This keeps the image patched
 # without waiting for (or pushing) a new base image.
+#
+# awscli-2 (from aws-backup-base) runs on the system Python 3.9 and
+# depends on python3-urllib3, whose latest AL2023 build is 1.25.10.
+# Docker Scout gates that version on seven HIGH CVEs. awscli-2's own RPM
+# requirement accepts urllib3 from 1.25.4 through 2.6.3, so the RPM is
+# replaced (`rpm -e --nodeps`, as for setuptools below) by urllib3 2.6.3
+# from PyPI, installed with a temporary python3-pip. 2.6.3 is the newest
+# version awscli-2 accepts, and urllib3 2.7.0+ requires Python 3.10+; the
+# CVEs fixed only in 2.7.0/2.8.0 are reviewed entries in .scoutignore,
+# .trivyignore, and .grype.yaml. The import check and `aws --version`
+# fail the build if the replacement breaks the CLI.
+ARG AWSCLI_URLLIB3_VERSION=2.6.3
 # hadolint ignore=DL3041
 RUN set -eux; \
     dnf upgrade -y --quiet --releasever=latest \
@@ -81,6 +93,14 @@ RUN set -eux; \
         postgresql15 \
         xz \
         zip \
+        python3-pip \
+    && rpm -e --nodeps python3-urllib3 \
+    && python3 -m pip install --no-cache-dir --no-deps \
+        --target /usr/lib/python3.9/site-packages \
+        "urllib3==${AWSCLI_URLLIB3_VERSION}" \
+    && python3 -c "import urllib3, sys; sys.exit(urllib3.__version__ != '${AWSCLI_URLLIB3_VERSION}')" \
+    && rpm -e --nodeps python3-pip \
+    && aws --version \
     && dnf remove -y 'perl*' python3-pygments \
     && rpm -e --nodeps python3-setuptools python3-setuptools-wheel \
     && useradd \
