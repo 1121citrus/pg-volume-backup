@@ -127,9 +127,11 @@ COPY --from=docker-cli-builder --chmod=755 /go/bin/docker /usr/local/bin/docker
 COPY --chmod=755 ./src/bin/* /usr/local/bin/
 COPY --chmod=644 ./include/logging ./include/path /usr/local/include/
 
-USER pg-volume-backup
+# Numeric uid (the ARG UID default) so a runtime can verify the user is
+# not root without reading /etc/passwd (hadolint DL3066).
+USER 10001
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD /usr/local/bin/healthcheck
+    CMD [ "/usr/local/bin/healthcheck" ]
 
 CMD [ "/usr/local/bin/startup" ]
