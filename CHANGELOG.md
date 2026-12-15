@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Moved both Go builder stages from `golang:1.27.4-alpine` to
+  `golang:1.27.5-alpine` (Dependabot #34).
+
 ## [1.0.15] - 2026-12-06
 
 ### Security

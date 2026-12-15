@@ -13,7 +13,7 @@ ARG BASE_IMAGE=1121citrus/aws-backup-base@sha256:eb11148530e42f5e0506a1ea7a136dc
 # ── Supercronic build stage ────────────────────────────────────────────────
 # Build supercronic from source so the final image does not inherit the base
 # image's Go stdlib scan data.
-FROM golang:1.27.4-alpine AS supercronic-builder
+FROM golang:1.27.5-alpine AS supercronic-builder
 
 ARG SUPERCRONIC_VERSION=v0.2.49
 
@@ -27,7 +27,7 @@ RUN GOTOOLCHAIN=local CGO_ENABLED=0 go install github.com/aptible/supercronic@${
 # ── Docker CLI build stage ─────────────────────────────────────────────────
 # Build the Docker CLI from source in GOPATH mode so the final image does not
 # inherit the prebuilt binary's stale Go stdlib scan data.
-FROM golang:1.27.4-alpine AS docker-cli-builder
+FROM golang:1.27.5-alpine AS docker-cli-builder
 
 WORKDIR /tmp/gopath/src/github.com/docker/cli
 
