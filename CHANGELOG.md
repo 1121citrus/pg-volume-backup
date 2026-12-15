@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.16] - 2026-12-15
+
 ### Security
 
 - Moved both Go builder stages from `golang:1.27.4-alpine` to
@@ -281,7 +283,8 @@ See git log for details.
 - Documentation: README, SECURITY, CONTRIBUTING, src/bin/README,
   test/README, test/TESTING
 
-[Unreleased]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.15...HEAD
+[Unreleased]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.16...HEAD
+[1.0.16]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.15...v1.0.16
 [1.0.15]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/1121citrus/pg-volume-backup/compare/v1.0.12...v1.0.13
