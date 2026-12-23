@@ -661,6 +661,7 @@ if [[ "${LINT}" == "true" ]]; then
             test/05-backup-encryption.bats \
             test/06-healthcheck.bats \
             test/07-image-metadata.bats \
+            test/08-postgres-server.bats \
             test/run-all \
             test/staging \
             test/bin/aws)
