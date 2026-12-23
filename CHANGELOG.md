@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Backed up PostgreSQL 16 servers again. The move to Amazon Linux 2023
+  (1.0.4) installed the PostgreSQL 15 client, and `pg_dump` refuses to
+  dump a newer server, so every `DB_VOLUME` backup of a PostgreSQL 16
+  database failed with `aborting because of server version mismatch`.
+  The image now installs `postgresql16`, chosen by the new
+  `POSTGRESQL_MAJOR` build argument, and the build fails if the
+  installed `pg_dump` reports a different major version.
+
+### Added
+
+- `test/08-postgres-server.bats`: a real `DB_VOLUME` backup of a
+  digest-pinned `postgres:16` server, with the dump read back out of the
+  archive. The earlier suites stub `pg_dump`, which is why they missed
+  the version mismatch.
+
 ## [1.0.16] - 2026-12-15
 
 ### Security

@@ -6,6 +6,7 @@
 #   - All required org.opencontainers.image.* LABEL keys are present
 #   - version/revision/created labels reference the correct ARG variables
 #   - dnf reaches the latest AL2023 release and Go builders are patched
+#   - the PostgreSQL client major version is pinned and checked
 #
 # Copyright (C) 2026 James Hanlon [mailto:jim@hanlonsoftware.com]
 # SPDX-License-Identifier: AGPL-3.0-or-later
@@ -101,5 +102,22 @@ setup() {
 
 @test "base image is pinned by sha256 digest" {
     run grep -E '^ARG BASE_IMAGE=1121citrus/aws-backup-base@sha256:[0-9a-f]{64}$' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+}
+
+@test "PostgreSQL client major version is ARG POSTGRESQL_MAJOR=16" {
+    # The 1121-citrus documentation database runs postgres:16, and
+    # pg_dump refuses to dump a server newer than itself.
+    run grep -E '^ARG POSTGRESQL_MAJOR=16$' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+    run grep -F '"postgresql${POSTGRESQL_MAJOR}"' "${DOCKERFILE}"
+    [ "$status" -eq 0 ]
+    run grep -E '^[[:space:]]+postgresql[0-9]+ ' "${DOCKERFILE}"
+    [ "$status" -ne 0 ]
+}
+
+@test "build fails unless pg_dump reports POSTGRESQL_MAJOR" {
+    run grep -F 'pg_dump --version | grep -q " ${POSTGRESQL_MAJOR}\\."' \
+        "${DOCKERFILE}"
     [ "$status" -eq 0 ]
 }

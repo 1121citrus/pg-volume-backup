@@ -27,7 +27,8 @@ interaction is replaced by the stub at `test/bin/aws`.
 | `04-backup-success.bats` | Archive naming (volume name, hostname, timestamp pattern); SHA-256 companion file (presence, `.tar.sha256` extension, valid hash line); all five compression modes; invalid compression exits non-zero; archive is a valid tar containing the backed-up file |
 | `05-backup-encryption.bats` | GPG encryption applied when `GPG_PASSPHRASE` or `GPG_PASSPHRASE_FILE` is set; skipped when neither is configured; passphrase with spaces works; encrypted output decrypts correctly |
 | `06-healthcheck.bats` | `healthcheck` exits non-zero when `crond` is absent or crontab is missing; exits zero when both are present |
-| `07-image-metadata.bats` | Dockerfile static analysis: `ARG VERSION/GIT_COMMIT/BUILD_DATE` declared; all OCI labels present and wired to build args; `USER` directive present |
+| `07-image-metadata.bats` | Dockerfile static analysis: `ARG VERSION/GIT_COMMIT/BUILD_DATE` declared; all OCI labels present and wired to build args; `USER` directive present; PostgreSQL client major version pinned by `ARG POSTGRESQL_MAJOR` and checked during the build |
+| `08-postgres-server.bats` | Starts a digest-pinned `postgres:16` server whose major version must equal `POSTGRESQL_MAJOR`, runs a real `DB_VOLUME` backup against it (no `pg_dump` stub), and reads the marker row back out of the uploaded archive |
 
 ### Running
 

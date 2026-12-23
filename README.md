@@ -64,6 +64,13 @@ backup target.  Mount each Docker volume you want to back up as
 backed up with `pg_dump` over the internal Docker network rather than by
 tarring the raw data directory.  No container stop is required.
 
+The image ships the PostgreSQL 16 client.  `pg_dump` refuses to dump a
+server newer than itself, so a PostgreSQL 17 or later server fails every
+backup with `aborting because of server version mismatch`.  To back up a
+different major version, build the image with
+`--build-arg POSTGRESQL_MAJOR=<major>`; the build fails if Amazon Linux
+2023 has no client for that version.
+
 **Raw volumes** — all other volumes are tarred verbatim.  If any containers
 are labeled `pg-volume-backup.stop-during-backup: "true"`, they are stopped
 before the first raw-volume tar and restarted after the last one.

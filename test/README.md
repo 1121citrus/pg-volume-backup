@@ -30,6 +30,7 @@ IMAGE=1121citrus/pg-volume-backup:1.2.3 \
 | `05-backup-encryption.bats` | GPG encryption paths |
 | `06-healthcheck.bats` | Container health check scenarios |
 | `07-image-metadata.bats` | Dockerfile static analysis (OCI labels, build args) |
+| `08-postgres-server.bats` | Real `DB_VOLUME` backup of a pinned PostgreSQL 16 server |
 | `staging` | Manual pre-release end-to-end tests (real S3) |
 | `bin/` | Test stubs (`aws`) |
 | `fixtures/` | Static data used by tests |

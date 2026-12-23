@@ -81,6 +81,15 @@ LABEL org.opencontainers.image.title="pg-volume-backup" \
 # .trivyignore, and .grype.yaml. The import check and `aws --version`
 # fail the build if the replacement breaks the CLI.
 ARG AWSCLI_URLLIB3_VERSION=2.6.3
+#
+# pg_dump refuses to dump a server newer than itself ("aborting because
+# of server version mismatch"), and a dump made by a newer pg_dump can
+# carry settings an older server rejects on restore. So the client's
+# major version matches the PostgreSQL server this image backs up
+# (postgres:16 for the 1121-citrus documentation stack). Build with
+# --build-arg POSTGRESQL_MAJOR=N for another server. The version check
+# below fails the build if AL2023 installs a different major version.
+ARG POSTGRESQL_MAJOR=16
 # hadolint ignore=DL3041
 RUN set -eux; \
     dnf upgrade -y --quiet --releasever=latest \
@@ -90,7 +99,7 @@ RUN set -eux; \
         gzip \
         lzop \
         pigz \
-        postgresql15 \
+        "postgresql${POSTGRESQL_MAJOR}" \
         xz \
         zip \
         python3-pip \
@@ -101,6 +110,8 @@ RUN set -eux; \
     && python3 -c "import urllib3, sys; sys.exit(urllib3.__version__ != '${AWSCLI_URLLIB3_VERSION}')" \
     && rpm -e --nodeps python3-pip \
     && aws --version \
+    && pg_dump --version \
+    && pg_dump --version | grep -q " ${POSTGRESQL_MAJOR}\\." \
     && dnf remove -y 'perl*' python3-pygments \
     && rpm -e --nodeps python3-setuptools python3-setuptools-wheel \
     && useradd \
