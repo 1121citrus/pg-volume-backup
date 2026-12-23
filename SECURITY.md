@@ -130,17 +130,17 @@ clean image that a fresh scan would not — this happened during the
 for a security decision, re-run with `./build --cache 'reset=all'` (or at
 least `--cache 'reset=trivy'`) to confirm the DB itself is current.
 
-### Current scanner posture (2026-12-06, fresh DBs)
+### Current scanner posture (2026-12-22)
 
 `./build` gates on all three scanners: a HIGH/CRITICAL finding fails the
 build unless it is a reviewed entry in `.trivyignore`, `.grype.yaml`, or
 `.scoutignore`. Each entry is listed below.
 
 - Trivy (HIGH/CRITICAL): four findings, all `urllib3` 2.6.3, all in
-  `.trivyignore`
-- Grype (HIGH/CRITICAL): the same four findings (GHSA identifiers), all
-  in `.grype.yaml`
-- Docker Scout (HIGH/CRITICAL): the same four findings, all in
+  `.trivyignore`. Trivy does not report the `docutils` finding
+- Grype (HIGH/CRITICAL): the same four findings (GHSA identifiers) and
+  `docutils` 0.16, all in `.grype.yaml`
+- Docker Scout (HIGH/CRITICAL): the same five findings, all in
   `.scoutignore`
 
 ### Remaining findings and why they remain
@@ -159,6 +159,22 @@ or later. The AWS CLI connects only to AWS endpoints over HTTPS.
 | --- | --- | --- |
 | `CVE-2026-44431` (`GHSA-mf9v-mfxr-j63j`), `CVE-2026-44432` (`GHSA-qccp-gfcp-xxvc`) | `urllib3` 2.6.3 | Fixed in 2.7.0, which requires Python 3.10+; `awscli-2` caps urllib3 at 2.6.3 |
 | `CVE-2026-97687` (`GHSA-vxq7-64xx-v4gw`), `CVE-2026-97689` (`GHSA-8988-9cw3-xx77`) | `urllib3` 2.6.3 | Fixed in 2.8.0, which requires Python 3.10+; `awscli-2` caps urllib3 at 2.6.3 |
+
+#### docutils 0.16 — capped by awscli-2
+
+`awscli-2` imports `docutils` at startup, so the `python3-docutils` RPM
+cannot be removed: without it every `aws` command fails. The installed
+`0.16-4.amzn2023.0.3` is the newest AL2023 build
+(`dnf --releasever=latest list --showduplicates python3-docutils`). The
+fix is only in docutils 0.23.1, and `awscli-2` requires
+`python3.9dist(docutils) >= 0.10` with `< 0.20`. The AWS CLI uses
+docutils only to render `aws help` from its own bundled documentation.
+This image never runs `aws help` and processes no untrusted
+reStructuredText.
+
+| CVE (Grype GHSA) | Package | Why it remains |
+| --- | --- | --- |
+| `CVE-2026-144963` (`GHSA-c3cf-rq9c-2hg9`) | `docutils` 0.16 (`python3-docutils`) | Fixed in 0.23.1; `awscli-2` requires docutils below 0.20 |
 
 #### Docker Scout only, below the gate — not fixable in this repository
 
@@ -179,4 +195,6 @@ or introducing new runtime dependencies:
 If `aws-backup-base` publishes a newer AL2023 digest, AL2023 ships a newer
 `awscli-2`, or the base image moves to Python 3.10 or later, raise
 `AWSCLI_URLLIB3_VERSION` in the Dockerfile as far as `awscli-2` allows and
-remove the exception entries the new version fixes.
+remove the exception entries the new version fixes. When AL2023 ships a
+`python3-docutils` build with the CVE-2026-144963 fix, or an `awscli-2`
+that accepts docutils 0.23.1 or later, remove that entry too.

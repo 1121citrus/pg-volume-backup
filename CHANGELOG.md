@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `POSTGRESQL_MAJOR` build argument, and the build fails if the
   installed `pg_dump` reports a different major version.
 
+### Security
+
+- Pinned `aws-backup-base` 1.2.5 (was 1.2.4). Its own `supercronic` is
+  built with Go 1.27.5. This image replaces that binary, but Docker Scout
+  still scans the base layer's copy, and the 1.2.4 copy (Go 1.27.4)
+  failed the Scout gate on CVE-2026-97044, CVE-2026-97047,
+  CVE-2026-97048 and CVE-2026-97050.
+- Added a reviewed exception for CVE-2026-144963
+  (GHSA-c3cf-rq9c-2hg9) in `docutils` 0.16 to `.scoutignore` and
+  `.grype.yaml`, documented in `SECURITY.md`. `awscli-2` imports
+  docutils at startup and requires a version below 0.20; the fix is in
+  0.23.1. Release 1.0.15 already shipped the same package.
+
 ### Added
 
 - `test/08-postgres-server.bats`: a real `DB_VOLUME` backup of a

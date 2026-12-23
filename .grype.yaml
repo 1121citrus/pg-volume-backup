@@ -26,3 +26,14 @@ ignore:
     package:
       name: urllib3
       type: python
+
+  # 2026-12-22: docutils 0.16 (python3-docutils, the newest AL2023 build).
+  # awscli-2 imports it at startup and requires
+  # python3.9dist(docutils) >= 0.10 with < 0.20; the fix is only in 0.23.1.
+  # awscli uses docutils only to render `aws help` from its own bundled
+  # documentation, which the image never runs. Same finding as
+  # CVE-2026-144963 in .scoutignore.
+  - vulnerability: GHSA-c3cf-rq9c-2hg9
+    package:
+      name: docutils
+      type: python
